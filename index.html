@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Зимние шахматы 🎄</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: linear-gradient(135deg, #0d1b2a, #1a335c, #0d1b2a);
+    color: #e2e8f0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    user-select: none;
+  }
+  .snow {
+    position: fixed; width: 5px; height: 5px; top: -12px;
+    background: #fff; border-radius: 50%; opacity: 0.75;
+    animation: fall linear infinite; pointer-events: none; z-index: 10;
+  }
+  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+
+  .header { text-align: center; padding-top: 18px; }
+  .header h1 {
+    font-size: 30px; margin: 0; font-weight: 800; color: #f8fbff;
+    text-shadow: 1px 1px 0 #7f9bc4, 2px 2px 0 #64809f, 3px 3px 0 #4a6380, 4px 4px 0 #33475e, 5px 5px 6px rgba(0,0,0,0.55), 0 0 22px rgba(160,200,255,0.35);
+    letter-spacing: 1px;
+  }
+  .header .sub { color: #94a3b8; margin-top: 6px; font-size: 14px; }
+  .header .who-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+  .header .who { font-size: 14px; color: #cbd5e1; }
+  .header .who img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-left: 6px; border: 1px solid #94a3b8; }
+  .header .coins { color: #fbbf24; font-weight: bold; }
+  .header .wins { color: #8ab4f7; font-size: 13px; }
+  .daily-btn { padding: 8px 14px; border: none; border-radius: 10px; background: #22c55e; color: #fff; font-size: 14px; cursor: pointer; }
+  .daily-btn:hover { background: #16a34a; }
+
+  .errBanner { display: none; margin: 10px auto; max-width: 480px; background: rgba(239,68,68,0.2); border: 1px solid #e53e3e; color: #fecaca; padding: 10px 14px; border-radius: 10px; text-align: center; font-size: 13px; word-break: break-all; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; overflow-y: auto; padding: 20px 0; }
+  .overlay.hidden { display: none; }
+
+  .card { background: rgba(255,255,255,0.09); backdrop-filter: blur(8px); border: 1px solid #64748b; padding: 30px; border-radius: 18px; text-align: center; max-width: 420px; margin: 10px; }
+  .card h2 {
+    margin: 0 0 14px; font-size: 26px; font-weight: 800; color: #f8fbff;
+    text-shadow: 1px 1px 0 #7f9bc4, 2px 2px 0 #64809f, 3px 3px 0 #4a6380, 3px 3px 5px rgba(0,0,0,0.5), 0 0 16px rgba(160,200,255,0.3);
+  }
+  .card p { margin: 6px 0 14px; font-size: 14px; color: #94a3b8; }
+  .card .divider { height: 1px; background: #475569; margin: 16px 0 8px; }
+
+  .btn { padding: 12px 24px; margin: 6px; border: none; border-radius: 10px; background: #4338ca; color: #fff; font-size: 16px; cursor: pointer; }
+  .btn:hover { background: #312e81; }
+  .btn-secondary { background: #64748b; }
+  .btn-secondary:hover { background: #475569; }
+  .btn-green { background: #22c55e; }
+  .btn-green:hover { background: #16a34a; }
+  .btn-gold { background: #b45309; }
+  .btn-gold:hover { background: #92400e; }
+
+  .board-container { display: flex; justify-content: center; margin-top: 14px; }
+  .board-container.rotated { transform: rotate(180deg); }
+  .board { border-collapse: collapse; border: 4px solid #334155; border-radius: 10px; box-shadow: 0 0 30px rgba(0,100,200,0.3); }
+  .cell {
+    width: clamp(34px, 11vw, 52px); height: clamp(34px, 11vw, 52px);
+    text-align: center; vertical-align: middle; cursor: pointer;
+    font-size: clamp(22px, 7vw, 34px); line-height: 1; position: relative; padding: 0;
+  }
+  .cell.light { background: #a8c5e8; }
+  .cell.dark  { background: #5a7aa8; }
+  .cell.selected { box-shadow: inset 0 0 0 4px #facc15; }
+  .cell.target { box-shadow: inset 0 0 0 4px rgba(45,212,191,0.9); }
+
+  .coord {
+    width: clamp(14px, 4vw, 20px); height: clamp(34px, 11vw, 52px);
+    font-size: clamp(10px, 3vw, 13px); font-weight: bold; color: #94a3b8;
+    text-align: center; vertical-align: middle; pointer-events: none;
+  }
+
+  .board-container.space .board { border-color: #0b1020; box-shadow: 0 0 34px rgba(90,130,255,0.45); }
+  .board-container.space .cell.light {
+    background:
+      radial-gradient(circle at 25% 30%, rgba(255,255,255,0.85) 1px, transparent 2px),
+      radial-gradient(circle at 70% 65%, rgba(190,215,255,0.6) 1px, transparent 1.7px),
+      #1b2a4a;
+    background-size: 27px 27px, 35px 35px, 100% 100%;
+  }
+  .board-container.space .cell.dark {
+    background:
+      radial-gradient(circle at 60% 40%, rgba(255,255,255,0.7) 1px, transparent 1.8px),
+      radial-gradient(circle at 20% 75%, rgba(160,200,255,0.5) 1px, transparent 1.6px),
+      radial-gradient(circle at 85% 15%, rgba(140,160,255,0.4) 0.8px, transparent 1.4px),
+      #101d38;
+    background-size: 31px 31px, 39px 39px, 24px 24px, 100% 100%;
+  }
+
+  .piece { pointer-events: none; display: inline-block; }
+  .piece.w { color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
+  .piece.b { color: #101828; text-shadow: 0 1px 1px rgba(255,255,255,0.35); }
+  .piece.rookRed { color: #ef4444; text-shadow: 0 0 6px rgba(239,68,68,0.55), 0 1px 2px rgba(0,0,0,0.8); }
+
+  .hat { position: absolute; top: -2px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+
+  .status { margin: 14px auto; width: fit-content; padding: 14px 26px; border-radius: 12px; background: rgba(255,255,255,0.12); border: 1px solid #64748b; font-size: 18px; text-align: center; }
+  .status.danger { border-color: #e53e3e; background: rgba(239,68,68,0.15); }
+  .status.success { border-color: #22c55e; background: rgba(34,165,94,0.15); }
+  .status.think { border-color: #f59e0b; background: rgba(245,158,11,0.15); }
+
+  .under-board { text-align: center; margin: 10px 0 30px; }
+
+  .promote {
+    position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.75); padding: 22px; border-radius: 14px; text-align: center; z-index: 200; display: none; flex-direction: column; gap: 10px;
+  }
+  .promote.show { display: flex; }
+  .p-btn { padding: 10px 20px; border: none; border-radius: 8px; background: #4338ca; color: #fff; font-size: 16px; cursor: pointer; }
+  .p-btn:hover { background: #312e81; }
+
+  .room { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); text-align: center; display: none; background: rgba(0,0,0,0.4); padding: 14px 20px; border-radius: 12px; z-index: 50; }
+  .room.show { display: block; }
+  .room code { font-size: 28px; color: #e0e7ff; background: #334155; padding: 4px 14px; border-radius: 8px; }
+
+  #profile .avatarPreview { border-radius: 50%; width: 84px; height: 84px; object-fit: cover; margin: 12px auto 0; display: block; border: 2px solid #94a3b8; }
+  #profile input[type="text"] { padding: 10px; font-size: 16px; border: 1px solid #64748b; border-radius: 8px; width: 220px; background: rgba(0,0,0,0.3); color: #e2e8f0; }
+  #profile .fileRow { margin-top: 14px; font-size: 14px; color: #94a3b8; }
+  #profile .playTime { margin: 10px 0 0; font-size: 14px; color: #cbd5e1; }
+
+  .skinRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.25); border: 1px solid #475569; border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+  .skinRow .skinName { font-size: 16px; }
+  .skinRow .skinPrice { color: #fbbf24; font-size: 14px; }
+  .skinRow .owned { color: #22c55e; font-size: 13px; }
+  .skinRow .questNote { color: #f59e0b; font-size: 13px; }
+  .skinRow .needMore { color: #f59e0b; font-size: 13px; }
+
+  .colRow { display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.25); border: 1px solid #475569; border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+  .colPreview {
+    width: 56px; height: 56px; border-radius: 10px; flex-shrink: 0;
+    background: #1b2a4a; display: flex; align-items: center; justify-content: center;
+    font-size: 34px; position: relative; box-shadow: inset 0 0 0 1px #475569;
+  }
+  .colPreview .piece { font-size: 34px; }
+  .colInfo { flex: 1; text-align: left; }
+  .colInfo .colName { font-size: 16px; }
+  .colInfo .colOwned { color: #22c55e; font-size: 13px; }
+  .colInfo .colLocked { color: #f59e0b; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="errBanner" id="errBanner"></div>
+
+<div class="header">
+  <h1>♟️ Зимние шахматы</h1>
+  <div class="sub">У королей — праздничные колпачки</div>
+  <div class="who-row">
+    <span class="who" id="who">Гость</span>
+    <span class="coins" id="coinsView">🪙 0</span>
+    <span class="wins" id="winsView">Побед: 0</span>
+    <button class="daily-btn" id="btnDaily">🎁 Ежедневно</button>
+  </div>
+</div>
+
+<div class="overlay" id="start">
+  <div class="card">
+    <h2>Зимние шахматы</h2>
+    <button class="btn" id="btnNew">Играть вдвоём</button>
+    <button class="btn" id="btnBotEasy">Бот: лёгкий</button>
+    <button class="btn" id="btnBotHard">Бот: сложный</button>
+    <div class="divider"></div>
+    <button class="btn btn-secondary" id="btnProfile">Профиль</button>
+    <button class="btn btn-gold" id="btnShop">Магазин 👑</button>
+    <p style="margin-top:14px;">Победа в партии = +5 монет. Ежедневно = +2 монеты 🎁</p>
+    <button class="btn btn-secondary" id="btnRoom">Создать комнату</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="profile">
+  <div class="card">
+    <h2>Профиль</h2>
+    <input type="text" id="nickInput" placeholder="Ник" maxlength="20">
+    <div class="fileRow"><input type="file" id="avatarInput" accept="image/*"></div>
+    <img class="avatarPreview" id="avatarPreview" alt="">
+    <p class="playTime" id="playTimeView">⏱ В игре: меньше минуты</p>
+    <div style="margin-top:14px;">
+      <button class="btn" id="saveProfile">Сохранить</button>
+      <button class="btn btn-gold" id="btnCollection">Коллекция 👑</button>
+      <button class="btn btn-secondary" id="closeProfile">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="shop">
+  <div class="card">
+    <h2>Магазин скинов 👑</h2>
+    <p>Монеты: <b id="shopCoins">0</b> 🪙 &nbsp;|&nbsp; Победы: <b id="shopWins">0</b></p>
+
+    <div class="skinRow">
+      <div><div class="skinName">🎄 Колпачок</div><div class="owned">По умолчанию</div></div>
+      <button class="btn btn-secondary equipBtn" data-skin="hat">Надеть</button>
+    </div>
+
+    <div class="skinRow">
+      <div><div class="skinName">👽 Инопланетянин</div><div class="skinPrice" data-price="alien">15 🪙</div><div class="owned" data-owned="alien" style="display:none;">Куплен</div></div>
+      <div><button class="btn buyBtn" data-skin="alien" data-cost="15">Купить</button><button class="btn btn-secondary equipBtn" data-skin="alien" style="display:none;">Надеть</button></div>
+    </div>
+
+    <div class="skinRow">
+      <div><div class="skinName">🐉 Дракон</div><div class="skinPrice" data-price="dragon">25 🪙</div><div class="owned" data-owned="dragon" style="display:none;">Куплен</div></div>
+      <div><button class="btn buyBtn" data-skin="dragon" data-cost="25">Купить</button><button class="btn btn-secondary equipBtn" data-skin="dragon" style="display:none;">Надеть</button></div>
+    </div>
+
+    <div class="skinRow">
+      <div>
+        <div class="skinName">⛄ Снеговик (слон)</div>
+        <div id="snowmanInfo" class="needMore">Нужно ещё 20 побед</div>
+        <button class="btn btn-secondary equipBtn" data-skin="snowman" style="display:none;">Надеть</button>
+      </div>
+    </div>
+
+    <div class="skinRow">
+      <div><div class="skinName">🌌 Космический фон доски</div><div class="skinPrice" data-price="space">10 🪙</div><div class="owned" data-owned="space" style="display:none;">Куплен</div></div>
+      <div><button class="btn buyBtn" data-skin="space" data-cost="10">Купить</button><button class="btn btn-secondary equipBtn" data-skin="space" style="display:none;">Надеть</button></div>
+    </div>
+
+    <div class="skinRow">
+      <div>
+        <div class="skinName">🎄 Ёлка (пешка)</div>
+        <div id="treeInfo" class="needMore">Заходи 7 дней подряд!</div>
+        <button class="btn btn-secondary equipBtn" data-skin="tree" style="display:none;">Надеть</button>
+      </div>
+    </div>
+
+    <div class="skinRow">
+      <div>
+        <div class="skinName">🔥 Смертоносная ладья</div>
+        <div class="questNote" id="deathRookQuest">Квест: поставить мат ладьёй</div>
+        <div class="owned" data-owned="death_rook" style="display:none;">Получена</div>
+      </div>
+      <div><button class="btn btn-secondary equipBtn" data-skin="death_rook" style="display:none;">Надеть</button></div>
+    </div>
+
+    <div style="margin-top:16px;"><button class="btn btn-secondary" id="closeShop">Закрыть</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="collection">
+  <div class="card">
+    <h2>Коллекция скинов 👑</h2>
+    <p>Монеты: <b id="colCoins">0</b> 🪙 &nbsp;|&nbsp; Победы: <b id="colWins">0</b></p>
+    <div id="colList"></div>
+    <div style="margin-top:16px;"><button class="btn btn-secondary" id="closeCollection">Закрыть</button></div>
+  </div>
+</div>
+
+<div class="room" id="room">
+  <p>Код лобби: <code id="rcode">----</code></p>
+</div>
+
+<div class="board-container" id="boardContainer">
+  <table class="board" id="board"></table>
+</div>
+
+<div class="status" id="status">Загрузка…</div>
+
+<div class="under-board">
+  <button class="btn btn-secondary" id="btnMenu">В главное меню</button>
+  <button class="btn btn-secondary" id="btnRotate" style="display:none;">🔄 Повернуть доску</button>
+</div>
+
+<div class="overlay hidden" id="endOverlay">
+  <div class="card">
+    <h2 id="endTitle">Игра окончена</h2>
+    <p id="endCoins" style="color:#fbbf24; font-size:16px;"></p>
+    <p id="endQuest" style="color:#ef4444; font-size:15px;"></p>
+    <button class="btn btn-green" id="btnRestart">Новая игра</button>
+    <button class="btn btn-secondary" id="btnToMenu">В главное меню</button>
+  </div>
+</div>
+
+<div class="promote" id="promote">
+  <div>Пешка дошла до края. Во что превратить?</div>
+  <button class="p-btn" data-type="q">Ферзь</button>
+  <button class="p-btn" data-type="r">Ладья</button>
+  <button class="p-btn" data-type="n">Конь</button>
+  <button class="p-btn" data-type="b">Слон</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  window.onerror = function (msg) {
+    var el = document.getElementById('errBanner');
+    if (el) { el.style.display = 'block'; el.textContent = '⚠ Ошибка: ' + msg; }
+  };
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  var boardEl = document.getElementById('board');
+  var boardContainer = document.getElementById('boardContainer');
+  var statusEl = document.getElementById('status');
+  var promoteEl = document.getElementById('promote');
+  var startOverlay = document.getElementById('start');
+  var profileOverlay = document.getElementById('profile');
+  var shopOverlay = document.getElementById('shop');
+  var roomEl = document.getElementById('room');
+  var rcodeEl = document.getElementById('rcode');
+  var endOverlay = document.getElementById('endOverlay');
+  var endTitle = document.getElementById('endTitle');
+  var endCoinsEl = document.getElementById('endCoins');
+  var endQuestEl = document.getElementById('endQuest');
+  var whoEl = document.getElementById('who');
+  var coinsEl = document.getElementById('coinsView');
+  var shopCoinsEl = document.getElementById('shopCoins');
+  var shopWinsEl = document.getElementById('shopWins');
+  var winsView = document.getElementById('winsView');
+  var btnRotate = document.getElementById('btnRotate');
+  var btnDaily = document.getElementById('btnDaily');
+
+  if (typeof Chess === 'undefined') {
+    statusEl.textContent = 'Не загрузилась chess.js. Проверь интернет и обнови страницу.';
+    return;
+  }
+
+  var files = 'abcdefgh';
+  var piecesMap = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
+
+  var chess = new Chess();
+  var selected = null;
+  var targets = new Set();
+  var pendingPromo = null;
+  var botThinking = false;
+
+  var mode = 'pvp';
+  var difficulty = 'easy';
+
+  // ---------- Никнейм ----------
+  var nick = 'Гость';
+  var avatarDataUrl = null;
+  try {
+    nick = localStorage.getItem('chessNick') || 'Гость';
+    avatarDataUrl = localStorage.getItem('chessAvatar');
+  } catch (e) {}
+
+  function showWho() {
+    var html = '👤 ' + nick;
+    if (avatarDataUrl) html += ' <img src="' + avatarDataUrl + '" alt="ава">';
+    whoEl.innerHTML = html;
+    updateCoinsView();
+  }
+
+  // ---------- Счётчик времени в игре ----------
+  var playSeconds = parseInt(localStorage.getItem('chessPlaySeconds') || '0', 10) || 0;
+
+  function formatPlayTime(sec) {
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    if (h > 0) return h + ' ч ' + m + ' мин';
+    if (m > 0) return m + ' мин';
+    return 'меньше минуты';
+  }
+  function updatePlayTimeView() {
+    var el = document.getElementById('playTimeView');
+    if (el) el.textContent = '⏱ В игре: ' + formatPlayTime(playSeconds);
+  }
+
+  setInterval(function () {
+    if (startOverlay.classList.contains('hidden')) {
+      playSeconds++;
+      if (playSeconds % 15 === 0) {
+        try { localStorage.setItem('chessPlaySeconds', String(playSeconds)); } catch (e) {}
+      }
+    }
+  }, 1000);
+
+  window.addEventListener('beforeunload', function () {
+    try { localStorage.setItem('chessPlaySeconds', String(playSeconds)); } catch (e) {}
+  });
+
+  // ---------- Экономика ----------
+  var coins = 0;
+  var wins = 0;
+  var ownedSkins = ['hat'];
+  var equippedSkin = 'hat';
+  var equippedBishopSkin = 'none';
+  var equippedRookSkin = 'none';
+  var equippedBoardSkin = 'none';
+  var equippedPawnSkin = 'none';
+
+  try {
+    coins = parseInt(localStorage.getItem('chessCoins') || '0', 10) || 0;
+    wins = parseInt(localStorage.getItem('chessWins') || '0', 10) || 0;
+    var o = JSON.parse(localStorage.getItem('chessSkins') || 'null');
+    if (o && Array.isArray(o)) ownedSkins = o;
+    if (ownedSkins.indexOf('hat') === -1) ownedSkins.unshift('hat');
+    equippedSkin = localStorage.getItem('chessSkin') || 'hat';
+    if (ownedSkins.indexOf(equippedSkin) === -1) equippedSkin = 'hat';
+    equippedBishopSkin = localStorage.getItem('chessBishopSkin') || 'none';
+    equippedRookSkin = localStorage.getItem('chessRookSkin') || 'none';
+    if (ownedSkins.indexOf('death_rook') === -1) equippedRookSkin = 'none';
+    equippedBoardSkin = localStorage.getItem('chessBoardSkin') || 'none';
+    if (ownedSkins.indexOf('space') === -1) equippedBoardSkin = 'none';
+    equippedPawnSkin = localStorage.getItem('chessPawnSkin') || 'none';
+  } catch (e) {}
+
+  function saveEconomy() {
+    try {
+      localStorage.setItem('chessCoins', String(coins));
+      localStorage.setItem('chessWins', String(wins));
+      localStorage.setItem('chessSkins', JSON.stringify(ownedSkins));
+      localStorage.setItem('chessSkin', equippedSkin);
+      localStorage.setItem('chessBishopSkin', equippedBishopSkin);
+      localStorage.setItem('chessRookSkin', equippedRookSkin);
+      localStorage.setItem('chessBoardSkin', equippedBoardSkin);
+      localStorage.setItem('chessPawnSkin', equippedPawnSkin);
+    } catch (e) {}
+  }
+
+  function addCoins(n) {
+    coins += n; saveEconomy(); updateCoinsView();
+  }
+  function addWin() {
+    wins++; saveEconomy();
+    winsView.textContent = 'Побед: ' + wins;
+    refreshShop();
+  }
+
+  function updateCoinsView() {
+    coinsEl.textContent = '🪙 ' + coins;
+    shopCoinsEl.textContent = coins;
+    shopWinsEl.textContent = wins;
+  }
+
+  // ---------- Ежедневная награда ----------
+  var dailyClaimed = localStorage.getItem('chessDailyClaimed') || null;
+  btnDaily.addEventListener('click', function () {
+    var t = today();
+    if (dailyClaimed === t) {
+      setStatus('🎁 Сегодня уже получено. Приходи завтра!', 'success');
+      return;
+    }
+    addCoins(2);
+    dailyClaimed = t;
+    try { localStorage.setItem('chessDailyClaimed', dailyClaimed); } catch (e) {}
+    soundCoin();
+    setStatus('+2 монеты 🎁', 'success');
+  });
+
+  // ---------- Серия «дни подряд» ----------
+  var t = today();
+  var lastVisit = localStorage.getItem('chessLastVisit') || null;
+  var conv = parseInt(localStorage.getItem('chessConsecutive'), 10) || 0;
+
+  if (lastVisit === t) {
+    // тот же день — счётчик не трогаем
+  } else if (lastVisit) {
+    var d1 = new Date(lastVisit); d1.setDate(d1.getDate() + 1);
+    var d2 = new Date(t);
+    if (d1.getTime() === d2.getTime()) conv++;
+    else conv = 1;
+  } else {
+    conv = 1;
+  }
+  try {
+    localStorage.setItem('chessConsecutive', String(conv));
+    localStorage.setItem('chessLastVisit', t);
+  } catch (e) {}
+
+  if (conv >= 7 && ownedSkins.indexOf('tree') === -1) {
+    ownedSkins.push('tree');
+    saveEconomy();
+  }
+
+  showWho();
+  updatePlayTimeView();
+
+  document.getElementById('btnProfile').addEventListener('click', function () {
+    document.getElementById('nickInput').value = (nick === 'Гость' ? '' : nick);
+    var pv = document.getElementById('avatarPreview');
+    pv.src = avatarDataUrl ? avatarDataUrl : '';
+    pv.style.display = avatarDataUrl ? 'block' : 'none';
+    updatePlayTimeView();
+    profileOverlay.classList.remove('hidden');
+  });
+  document.getElementById('closeProfile').addEventListener('click', function () { profileOverlay.classList.add('hidden'); });
+
+  document.getElementById('saveProfile').addEventListener('click', function () {
+    var n = document.getElementById('nickInput').value.trim();
+    if (!n) n = 'Игрок-' + Math.floor(1000 + Math.random() * 9000);
+    nick = n;
+    try { localStorage.setItem('chessNick', nick); } catch (e) {}
+
+    var input = document.getElementById('avatarInput');
+    if (input.files && input.files.length) {
+      var r = new FileReader();
+      r.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          var c = document.createElement('canvas');
+          c.width = 128; c.height = 128;
+          var ctx = c.getContext('2d');
+          var side = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+          avatarDataUrl = c.toDataURL('image/jpeg', 0.85);
+          try { localStorage.setItem('chessAvatar', avatarDataUrl); } catch (e) {}
+          showWho(); profileOverlay.classList.add('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      r.readAsDataURL(input.files[0]);
+    } else {
+      showWho(); profileOverlay.classList.add('hidden');
+    }
+  });
+
+  // ---------- Звуки ----------
+  var audioCtx = null;
+  function ensureAudio() {
+    if (audioCtx) return audioCtx;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    return audioCtx;
+  }
+  function playSound(freq, duration, volume) {
+    var ctx = ensureAudio(); if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    var osc = ctx.createOscillator(); var g = ctx.createGain();
+    osc.type = 'triangle'; osc.frequency.value = freq;
+    osc.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(volume || 0.25, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(); osc.stop(ctx.currentTime + duration);
+  }
+  function soundMove() { playSound(320, 0.09, 0.3); }
+  function soundCapture() { playSound(180, 0.14, 0.4); setTimeout(function () { playSound(120, 0.12, 0.3); }, 60); }
+  function soundCheck() { playSound(520, 0.18, 0.3); }
+  function soundWin() {
+    playSound(440, 0.15, 0.3);
+    setTimeout(function () { playSound(550, 0.15, 0.3); }, 140);
+    setTimeout(function () { playSound(660, 0.3, 0.3); }, 280);
+  }
+  function soundEnd() { soundWin(); }
+  function soundCoin() {
+    playSound(880, 0.08, 0.25);
+    setTimeout(function () { playSound(1180, 0.12, 0.25); }, 80);
+  }
+  function soundQuest() {
+    playSound(660, 0.12, 0.3);
+    setTimeout(function () { playSound(880, 0.12, 0.3); }, 120);
+    setTimeout(function () { playSound(1040, 0.12, 0.3); }, 240);
+    setTimeout(function () { playSound(1320, 0.3, 0.3); }, 360);
+  }
+
+  // ---------- Снежинки ----------
+  for (var i = 0; i < 40; i++) {
+    var s = document.createElement('div'); s.className = 'snow';
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDuration = (4 + Math.random() * 5) + 's';
+    s.style.animationDelay = (Math.random() * 5) + 's';
+    document.body.appendChild(s);
+  }
+
+  // ---------- Скины для короля ----------
+  function makeHat() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '18'); svg.setAttribute('height', '21');
+    svg.setAttribute('viewBox', '0 0 20 24');
+    svg.setAttribute('class', 'hat');
+    svg.innerHTML = '<path d="M10 2 C7.5 8 4.5 14 3 19 L17 19 C15.5 14 12.5 8 10 2 Z" fill="#d62828"/>' +
+      '<path d="M10 2 C9 6 7.5 10.5 6.5 14.5 C8.5 15.5 11.5 15.5 13.5 14.5 C12.5 10.5 11 6 10 2 Z" fill="#f77f6d" opacity="0.55"/>' +
+      '<rect x="2" y="19" width="16" height="3.4" rx="1.7" fill="#ffffff"/>' +
+      '<circle cx="10" cy="3" r="2.6" fill="#ffffff" stroke="#d62828" stroke-width="0.8"/>';
+    return svg;
+  }
+  function makeAlien() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '22'); svg.setAttribute('height', '20');
+    svg.setAttribute('viewBox', '0 0 24 22');
+    svg.setAttribute('class', 'hat');
+    svg.innerHTML = '<ellipse cx="12" cy="13" rx="9" ry="8" fill="#4ade80"/>' +
+      '<ellipse cx="12" cy="13" rx="9" ry="8" fill="none" stroke="#166534" stroke-width="0.8"/>' +
+      '<ellipse cx="8.5" cy="12.5" rx="3" ry="4" fill="#0f172a" transform="rotate(-18 8.5 12.5)"/>' +
+      '<ellipse cx="15.5" cy="12.5" rx="3" ry="4" fill="#0f172a" transform="rotate(18 15.5 12.5)"/>' +
+      '<circle cx="9.3" cy="11" r="0.9" fill="#e2e8f0"/>' +
+      '<circle cx="16.3" cy="11" r="0.9" fill="#e2e8f0"/>' +
+      '<path d="M8 6 Q6 3 4.5 2.5" stroke="#16a34a" stroke-width="1.2" fill="none"/>' +
+      '<path d="M16 6 Q18 3 19.5 2.5" stroke="#16a34a" stroke-width="1.2" fill="none"/>' +
+      '<circle cx="4.5" cy="2.5" r="1.8" fill="#86efac" stroke="#16a34a" stroke-width="0.6"/>' +
+      '<circle cx="19.5" cy="2.5" r="1.8" fill="#86efac" stroke="#16a34a" stroke-width="0.6"/>';
+    return svg;
+  }
+  function makeDragon() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '24'); svg.setAttribute('height', '20');
+    svg.setAttribute('viewBox', '0 0 26 22');
+    svg.setAttribute('class', 'hat');
+    svg.innerHTML = '<path d="M7 8 L4 2 L10 6 Z" fill="#fef3c7" stroke="#b45309" stroke-width="0.7"/>' +
+      '<path d="M19 8 L22 2 L16 6 Z" fill="#fef3c7" stroke="#b45309" stroke-width="0.7"/>' +
+      '<ellipse cx="13" cy="13" rx="10" ry="8" fill="#dc2626"/>' +
+      '<ellipse cx="13" cy="13" rx="10" ry="8" fill="none" stroke="#7f1d1d" stroke-width="0.8"/>' +
+      '<ellipse cx="9" cy="12" rx="2.2" ry="2.6" fill="#facc15"/>' +
+      '<ellipse cx="17" cy="12" rx="2.2" ry="2.6" fill="#facc15"/>' +
+      '<circle cx="9.4" cy="12.2" r="0.9" fill="#0f172a"/>' +
+      '<circle cx="16.6" cy="12.2" r="0.9" fill="#0f172a"/>';
+    return svg;
+  }
+  function makeKingDecor(type) {
+    if (type === 'alien') return makeAlien();
+    if (type === 'dragon') return makeDragon();
+    return makeHat();
+  }
+
+  // ---------- Снеговик для слона ----------
+  function makeSnowmanBishop() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '20'); svg.setAttribute('height', '22');
+    svg.setAttribute('viewBox', '0 0 20 24');
+    svg.setAttribute('class', 'hat');
+    svg.innerHTML =
+      '<ellipse cx="10" cy="13" rx="8" ry="7" fill="#f8f9fa" stroke="#94a3b8" stroke-width="0.9"/>' +
+      '<ellipse cx="10" cy="19.5" rx="4.5" ry="4" fill="#f8f9fa" stroke="#94a3b8" stroke-width="0.9"/>' +
+      '<path d="M10 16.5 L12.4 15.2 L10 13.9 Z" fill="#ff8c1a"/>' +
+      '<circle cx="9" cy="19" r="0.5" fill="#111"/>' +
+      '<circle cx="11" cy="19" r="0.5" fill="#111"/>' +
+      '<rect x="7.2" y="12.2" width="5.6" height="1.6" rx="0.8" fill="#d62828"/>' +
+      '<circle cx="10" cy="5.6" r="2.6" fill="#f8f9fa" stroke="#94a3b8" stroke-width="0.9"/>' +
+      '<circle cx="9.1" cy="5.2" r="0.4" fill="#111"/>' +
+      '<circle cx="10.9" cy="5.2" r="0.4" fill="#111"/>';
+    return svg;
+  }
+
+  // ---------- Ёлка для пешки ----------
+  function makeTreePawn() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '22'); svg.setAttribute('height', '26');
+    svg.setAttribute('viewBox', '0 0 22 26');
+    svg.setAttribute('class', 'hat');
+    svg.innerHTML = '<polygon points="11 2, 6.5 9, 15.5 9" fill="#2a9d8f"/>' +
+      '<polygon points="11 6, 5.5 14, 16.5 14" fill="#1f7a6d"/>' +
+      '<polygon points="11 10, 4.5 19, 17.5 19" fill="#2a9d8f"/>' +
+      '<rect x="9.6" y="19" width="2.8" height="4" fill="#8B5A2B"/>' +
+      '<circle cx="8" cy="12" r="0.7" fill="#fbbf24"/>' +
+      '<circle cx="14" cy="16" r="0.7" fill="#ef4444"/>' +
+      '<circle cx="11" cy="6.5" r="0.7" fill="#fbbf24"/>';
+    return svg;
+  }
+
+  // ---------- Огонёк для «Смертоносной ладьи» ----------
+  function makeFlame() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '13'); svg.setAttribute('height', '17');
+    svg.setAttribute('viewBox', '0 0 14 18');
+    svg.setAttribute('class', 'hat');
+    svg.innerHTML = '<path d="M7 1 C9 4 12 6 12 11 C12 14.5 9.8 17 7 17 C4.2 17 2 14.5 2 11 C2 8 4 6.5 4.5 4 C5.5 5.5 6 6.5 6 8 C7 6.5 7.2 4 7 1 Z" fill="#f97316" stroke="#b45309" stroke-width="0.6"/>' +
+      '<path d="M7 7.5 C8 9.5 9.4 10.3 9.4 12.2 C9.4 13.9 8.3 15 7 15 C5.7 15 4.6 13.9 4.6 12.2 C4.6 10.3 6 9.5 7 7.5 Z" fill="#fde047"/>' +
+      '<circle cx="7" cy="13.2" r="1.1" fill="#fff7ed"/>';
+    return svg;
+  }
+
+  // ---------- Отрисовка (с координатами) ----------
+  function render() {
+    var b = chess.board();
+    boardEl.innerHTML = '';
+    for (var r = 0; r < 8; r++) {
+      var tr = document.createElement('tr');
+      var num = document.createElement('td');
+      num.className = 'coord';
+      num.textContent = String(8 - r);
+      tr.appendChild(num);
+      for (var c = 0; c < 8; c++) {
+        var td = document.createElement('td');
+        td.className = 'cell ' + (((r + c) % 2 === 0) ? 'light' : 'dark');
+        td.dataset.sq = files[c] + (8 - r);
+        var p = b[r][c];
+        if (p) {
+          if (p.type === 'p' && equippedPawnSkin === 'tree') {
+            td.appendChild(makeTreePawn());
+          } else {
+            var span = document.createElement('span');
+            span.className = 'piece ' + (p.color === 'w' ? 'w' : 'b');
+            span.textContent = piecesMap[p.type];
+            if (p.type === 'r' && equippedRookSkin === 'death_rook') span.className += ' rookRed';
+            td.appendChild(span);
+            if (p.type === 'k') td.appendChild(makeKingDecor(equippedSkin));
+            if (p.type === 'b' && equippedBishopSkin === 'snowman') td.appendChild(makeSnowmanBishop());
+            if (p.type === 'r' && equippedRookSkin === 'death_rook') td.appendChild(makeFlame());
+          }
+        }
+        tr.appendChild(td);
+      }
+      boardEl.appendChild(tr);
+    }
+    var letterRow = document.createElement('tr');
+    var corner = document.createElement('td');
+    corner.className = 'coord';
+    letterRow.appendChild(corner);
+    for (var f = 0; f < 8; f++) {
+      var lt = document.createElement('td');
+      lt.className = 'coord';
+      lt.textContent = files[f];
+      letterRow.appendChild(lt);
+    }
+    boardEl.appendChild(letterRow);
+
+    applyBoardSkin();
+    applyHighlights();
+  }
+
+  function applyHighlights() {
+    var cells = document.querySelectorAll('.cell');
+    for (var i = 0; i < cells.length; i++) {
+      cells[i].classList.toggle('selected', cells[i].dataset.sq === selected);
+      cells[i].classList.toggle('target', targets.has(cells[i].dataset.sq));
+    }
+  }
+  function clearSelection() {
+    selected = null; targets = new Set(); applyHighlights();
+  }
+
+  function applyBoardSkin() {
+    boardContainer.classList.toggle('space', equippedBoardSkin === 'space');
+  }
+
+  // ---------- Ходы ----------
+  function afterMove() {
+    clearSelection();
+    render();
+    runAfterRender();
+  }
+
+  function runAfterRender() {
+    if (mode === 'bot' && !chess.game_over() && chess.turn() === 'b') {
+      botThinking = true;
+      setStatus('Бот думает… 🤔', 'think');
+      setTimeout(botMove, 400);
+      return;
+    }
+    updateStatus();
+  }
+
+  function makeMove(m) {
+    var ok = chess.move({ from: m.from, to: m.to, promotion: m.promotion });
+    if (!ok) return;
+    if (m.captured) soundCapture(); else soundMove();
+    afterMove();
+  }
+
+  boardEl.addEventListener('click', function (e) {
+    if (pendingPromo) return;
+    if (botThinking) return;
+    if (mode === 'bot' && chess.turn() !== 'w') return;
+    if (!e.target || !e.target.closest) return;
+
+    var cell = e.target.closest('.cell');
+    if (!cell) return;
+    var sq = cell.dataset.sq;
+
+    if (selected && targets.has(sq)) {
+      var moves = chess.moves({ square: selected, verbose: true }).filter(function (m) { return m.to === sq; });
+      if (!moves.length) return;
+      var m = moves[0];
+      if (m.promotion) {
+        pendingPromo = { from: m.from, to: m.to };
+        promoteEl.classList.add('show');
+        return;
+      }
+      makeMove(m);
+      return;
+    }
+
+    var p = chess.get(sq);
+    if (p && p.color === chess.turn()) {
+      if (selected === sq) {
+        clearSelection();
+      } else {
+        selected = sq;
+        targets = new Set(chess.moves({ square: sq, verbose: true }).map(function (m) { return m.to; }));
+        applyHighlights();
+      }
+    } else {
+      clearSelection();
+    }
+  });
+
+  promoteEl.querySelectorAll('.p-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!pendingPromo) return;
+      var ok = chess.move({ from: pendingPromo.from, to: pendingPromo.to, promotion: btn.dataset.type });
+      pendingPromo = null;
+      promoteEl.classList.remove('show');
+      if (!ok) { afterMove(); return; }
+      var hist = chess.history({ verbose: true });
+      var last = hist[hist.length - 1];
+      if (last && last.captured) soundCapture(); else soundMove();
+      afterMove();
+    });
+  });
+
+  // ---------- Бот ----------
+  var pieceValue = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+
+  function evalForTurn() {
+    var b = chess.board(); var turn = chess.turn(); var score = 0;
+    for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+      var p = b[r][c];
+      if (!p) continue;
+      var v = pieceValue[p.type];
+      var centr = 4 - (Math.abs(c - 3.5) + Math.abs(r - 3.5));
+      v += (p.type === 'n' || p.type === 'b' || p.type === 'p') ? centr * 2 : 0;
+      score += (p.color === turn ? v : -v);
+    }
+    return score + Math.random() * 8 - 4;
+  }
+
+  function negamax(depth) {
+    if (chess.in_checkmate()) return -99999;
+    if (chess.in_stalemate() || chess.in_threefold_repetition() || chess.insufficient_material()) return 0;
+    if (depth === 0) return evalForTurn();
+    var moves = chess.moves({ verbose: true });
+    var best = -Infinity;
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i];
+      chess.move({ from: m.from, to: m.to, promotion: m.promotion });
+      var s = -negamax(depth - 1);
+      chess.undo();
+      if (s > best) best = s;
+    }
+    return best;
+  }
+
+  function botMove() {
+    botThinking = false;
+    if (chess.game_over()) return;
+    var moves = chess.moves({ verbose: true });
+    if (!moves.length) return;
+
+    if (difficulty === 'easy') {
+      var caps = moves.filter(function (m) { return chess.get(m.to) !== null; });
+      var pool = (caps.length && Math.random() < 0.5) ? caps : moves;
+      var m = pool[Math.floor(Math.random() * pool.length)];
+      makeMove(m);
+      return;
+    }
+
+    var bestScore = -Infinity; var bestMoves = [];
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i];
+      chess.move({ from: m.from, to: m.to, promotion: m.promotion });
+      var s = -negamax(1);
+      chess.undo();
+      if (s > bestScore) { bestScore = s; bestMoves = [m]; }
+      else if (s === bestScore) { bestMoves.push(m); }
+    }
+    var m = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    makeMove(m);
+  }
+
+  // ---------- Квест: мат ладьёй ----------
+  function checkRookMateQuest() {
+    var hist = chess.history({ verbose: true });
+    var last = hist[hist.length - 1];
+    if (!last || last.piece !== 'r') return false;
+    if (ownedSkins.indexOf('death_rook') !== -1) return false;
+    ownedSkins.push('death_rook');
+    equippedRookSkin = 'death_rook';
+    saveEconomy(); render(); soundQuest();
+    endQuestEl.textContent = '🎁 Квест выполнен! Скин «Смертоносная ладья» получен!';
+    return true;
+  }
+
+  // ---------- Статус и конец ----------
+  function showEnd(title) {
+    endTitle.textContent = title;
+    endCoinsEl.textContent = '';
+    endQuestEl.textContent = '';
+    endOverlay.classList.remove('hidden');
+  }
+
+  function updateStatus() {
+    if (chess.game_over()) {
+      var earned = 0;
+      if (chess.in_checkmate()) {
+        var winners = chess.turn() === 'w' ? 'чёрные' : 'белые';
+        setStatus('Мат! Победили «' + winners + '» 🎄', 'success');
+        showEnd('Мат! Победили «' + winners + '» 🎉');
+        if ((mode === 'bot' && chess.turn() === 'b') || mode === 'pvp') earned = 5;
+        if (earned) { addCoins(earned); soundCoin(); }
+        addWin();
+        checkRookMateQuest();
+      } else if (chess.in_stalemate()) {
+        setStatus('Пат — ничья.', 'success');
+        showEnd('Пат — ничья.');
+      } else {
+        setStatus('Ничья.', 'success');
+        showEnd('Ничья.');
+      }
+      soundEnd();
+      return;
+    }
+    var side = chess.turn() === 'w' ? 'белых' : 'чёрных';
+    if (chess.in_check()) { setStatus('Шах! Ход «' + side + '».', 'danger'); soundCheck(); }
+    else setStatus('Ход «' + side + '».');
+  }
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  // ---------- Магазин ----------
+  function refreshShop() {
+    shopCoinsEl.textContent = coins;
+    shopWinsEl.textContent = wins;
+
+    ['alien', 'dragon', 'space'].forEach(function (skin) {
+      var buyBtn = document.querySelector('#shop .buyBtn[data-skin="' + skin + '"]');
+      var equipBtn = document.querySelector('#shop .equipBtn[data-skin="' + skin + '"]');
+      var ownedEl = document.querySelector('[data-owned="' + skin + '"]');
+      var cost = parseInt(buyBtn.dataset.cost, 10);
+      var isOwned = ownedSkins.indexOf(skin) !== -1;
+      var isEquipped = (skin === 'space') ? (equippedBoardSkin === 'space') : (equippedSkin === skin);
+
+      if (isOwned) {
+        buyBtn.style.display = 'none'; ownedEl.style.display = 'block'; equipBtn.style.display = 'inline-block';
+        if (isEquipped) {
+          if (skin === 'space') {
+            equipBtn.textContent = 'Снять ✕';
+            equipBtn.disabled = false; equipBtn.style.opacity = '1';
+          } else {
+            equipBtn.textContent = 'Надет ✓';
+            equipBtn.disabled = true; equipBtn.style.opacity = '0.6';
+          }
+        } else {
+          equipBtn.textContent = 'Надеть'; equipBtn.disabled = false; equipBtn.style.opacity = '1';
+        }
+      } else {
+        buyBtn.style.display = 'inline-block'; ownedEl.style.display = 'none'; equipBtn.style.display = 'none';
+        buyBtn.disabled = coins < cost;
+        buyBtn.style.opacity = coins < cost ? '0.5' : '1';
+        buyBtn.style.cursor = coins < cost ? 'not-allowed' : 'pointer';
+        buyBtn.textContent = 'Купить за ' + cost + ' 🪙';
+      }
+    });
+
+    // Снеговик: по победам
+    var snowmanBtn = document.querySelector('#shop .equipBtn[data-skin="snowman"]');
+    var snowmanInfo = document.getElementById('snowmanInfo');
+    if (wins >= 20) {
+      snowmanInfo.style.display = 'none';
+      if (ownedSkins.indexOf('snowman') === -1) { ownedSkins.push('snowman'); saveEconomy(); }
+      snowmanBtn.style.display = 'inline-block';
+      if (equippedBishopSkin === 'snowman') { snowmanBtn.textContent = 'Надет ✓'; snowmanBtn.disabled = true; snowmanBtn.style.opacity = '0.6'; }
+      else { snowmanBtn.textContent = 'Надеть'; snowmanBtn.disabled = false; snowmanBtn.style.opacity = '1'; }
+    } else {
+      snowmanInfo.textContent = 'Нужно ещё ' + (20 - wins) + ' победа(-ы)';
+      snowmanBtn.style.display = 'none';
+      snowmanInfo.style.display = 'block';
+    }
+
+    // Ёлка: по дням подряд
+    var treeBtn = document.querySelector('#shop .equipBtn[data-skin="tree"]');
+    var treeInfo = document.getElementById('treeInfo');
+    var hasTree = ownedSkins.indexOf('tree') !== -1;
+    if (hasTree) {
+      treeInfo.style.display = 'none';
+      treeBtn.style.display = 'inline-block';
+      if (equippedPawnSkin === 'tree') { treeBtn.textContent = 'Надет ✓'; treeBtn.disabled = true; treeBtn.style.opacity = '0.6'; }
+      else { treeBtn.textContent = 'Надеть'; treeBtn.disabled = false; treeBtn.style.opacity = '1'; }
+    } else {
+      treeInfo.textContent = 'Заходи ещё ' + Math.max(0, 7 - conv) + ' день(-ей) подряд!';
+      treeInfo.style.display = 'block';
+      treeBtn.style.display = 'none';
+    }
+
+    // Колпачок
+    var hatBtn = document.querySelector('#shop .equipBtn[data-skin="hat"]');
+    if (equippedSkin === 'hat') { hatBtn.textContent = 'Надет ✓'; hatBtn.disabled = true; hatBtn.style.opacity = '0.6'; }
+    else { hatBtn.textContent = 'Надеть'; hatBtn.disabled = false; hatBtn.style.opacity = '1'; }
+
+    // Смертоносная ладья
+    var drEquip = document.querySelector('#shop .equipBtn[data-skin="death_rook"]');
+    var drNote = document.getElementById('deathRookQuest');
+    var drOwnedEl = document.querySelector('[data-owned="death_rook"]');
+    var hasDr = ownedSkins.indexOf('death_rook') !== -1;
+    if (hasDr) {
+      drNote.style.display = 'none'; drOwnedEl.style.display = 'block'; drEquip.style.display = 'inline-block';
+      if (equippedRookSkin === 'death_rook') { drEquip.textContent = 'Надета ✓'; drEquip.disabled = true; drEquip.style.opacity = '0.6'; }
+      else { drEquip.textContent = 'Надеть'; drEquip.disabled = false; drEquip.style.opacity = '1'; }
+    } else {
+      drNote.style.display = 'block'; drOwnedEl.style.display = 'none'; drEquip.style.display = 'none';
+    }
+  }
+
+  document.getElementById('btnShop').addEventListener('click', function () { refreshShop(); shopOverlay.classList.remove('hidden'); });
+  document.getElementById('closeShop').addEventListener('click', function () { shopOverlay.classList.add('hidden'); });
+
+  document.querySelectorAll('#shop .buyBtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var skin = btn.dataset.skin;
+      var cost = parseInt(btn.dataset.cost, 10);
+      if (coins < cost || ownedSkins.indexOf(skin) !== -1) return;
+      coins -= cost;
+      ownedSkins.push(skin);
+      if (skin === 'space') equippedBoardSkin = 'space';
+      else equippedSkin = skin;
+      saveEconomy(); updateCoinsView(); soundCoin(); render(); refreshShop();
+    });
+  });
+
+  document.querySelectorAll('#shop .equipBtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var skin = btn.dataset.skin;
+      if (skin === 'snowman') { equippedBishopSkin = (equippedBishopSkin === 'snowman') ? 'none' : 'snowman'; }
+      else if (skin === 'tree') { equippedPawnSkin = (equippedPawnSkin === 'tree') ? 'none' : 'tree'; }
+      else if (skin === 'death_rook') { equippedRookSkin = (equippedRookSkin === 'death_rook') ? 'none' : 'death_rook'; }
+      else if (skin === 'space') { equippedBoardSkin = (equippedBoardSkin === 'space') ? 'none' : 'space'; }
+      else { equippedSkin = skin; }
+      saveEconomy(); render(); refreshShop();
+    });
+  });
+
+  // ---------- Коллекция ----------
+  var collectionEl = document.getElementById('collection');
+  var colListEl = document.getElementById('colList');
+
+  var SKINS = [
+    { id: 'hat',        name: '🎄 Колпачок',            piece: 'k' },
+    { id: 'alien',      name: '👽 Инопланетянин',        piece: 'k',  decor: 'alien' },
+    { id: 'dragon',     name: '🐉 Дракон',               piece: 'k',  decor: 'dragon' },
+    { id: 'snowman',    name: '⛄ Снеговик (слон)',      piece: 'b',  decor: 'snowman' },
+    { id: 'tree',       name: '🎄 Ёлка (пешка)',         piece: 'p',  decor: 'tree' },
+    { id: 'death_rook', name: '🔥 Смертоносная ладья',   piece: 'r',  decor: 'flame' },
+    { id: 'space',      name: '🌌 Космический фон',      piece: null, decor: 'space' }
+  ];
+
+  function isOwned(id) {
+    if (id === 'hat') return true;
+    return ownedSkins.indexOf(id) !== -1;
+  }
+  function isEquipped(id) {
+    if (id === 'space') return equippedBoardSkin === 'space';
+    if (id === 'snowman') return equippedBishopSkin === 'snowman';
+    if (id === 'tree') return equippedPawnSkin === 'tree';
+    if (id === 'death_rook') return equippedRookSkin === 'death_rook';
+    return equippedSkin === id;
+  }
+  function skinLockedText(id) {
+    switch (id) {
+      case 'alien':      return 'Купи в магазине за 15 🪙';
+      case 'dragon':     return 'Купи в магазине за 25 🪙';
+      case 'space':      return 'Купи в магазине за 10 🪙';
+      case 'snowman':    return 'Нужно ещё ' + (20 - wins) + ' победа(-ы)';
+      case 'tree':       return 'Заходи ещё ' + Math.max(0, 7 - conv) + ' день(-ей) подряд';
+      case 'death_rook': return 'Квест: поставить мат ладьёй';
+      default:           return '';
+    }
+  }
+  function makeDecorFor(id) {
+    if (id === 'alien') return makeAlien();
+    if (id === 'dragon') return makeDragon();
+    if (id === 'snowman') return makeSnowmanBishop();
+    if (id === 'tree') return makeTreePawn();
+    if (id === 'death_rook') return makeFlame();
+    return null;
+  }
+
+  function refreshCollection() {
+    document.getElementById('colCoins').textContent = coins;
+    document.getElementById('colWins').textContent = wins;
+    colListEl.innerHTML = '';
+
+    SKINS.forEach(function (s) {
+      var owned = isOwned(s.id);
+      var row = document.createElement('div');
+      row.className = 'colRow';
+
+      // превью — как скин выглядит на доске
+      var prev = document.createElement('div');
+      prev.className = 'colPreview';
+      if (s.id === 'space') {
+        prev.style.background = '#101d38';
+        prev.style.backgroundImage =
+          'radial-gradient(circle at 25% 30%, rgba(255,255,255,0.85) 1px, transparent 2px),' +
+          'radial-gradient(circle at 70% 65%, rgba(190,215,255,0.6) 1px, transparent 1.7px),' +
+          'radial-gradient(circle at 40% 80%, rgba(160,200,255,0.5) 1px, transparent 1.6px)';
+        prev.style.backgroundSize = '14px 14px, 19px 19px, 11px 11px';
+      } else if (s.id !== 'tree') {
+        var span = document.createElement('span');
+        span.className = 'piece w' + (s.id === 'death_rook' ? ' rookRed' : '');
+        span.textContent = piecesMap[s.piece];
+        prev.appendChild(span);
+        var dec = makeDecorFor(s.id);
+        if (dec) prev.appendChild(dec);
+      } else {
+        prev.appendChild(makeTreePawn());
+      }
+      row.appendChild(prev);
+
+      // название и статус
+      var info = document.createElement('div');
+      info.className = 'colInfo';
+      var nm = document.createElement('div');
+      nm.className = 'colName';
+      nm.textContent = s.name;
+      var sub = document.createElement('div');
+      if (owned) {
+        sub.className = 'colOwned';
+        sub.textContent = s.id === 'hat' ? 'По умолчанию' : (isEquipped(s.id) ? 'Надето ✓' : 'В коллекции');
+      } else {
+        sub.className = 'colLocked';
+        sub.textContent = skinLockedText(s.id);
+      }
+      info.appendChild(nm);
+      info.appendChild(sub);
+      row.appendChild(info);
+
+      // кнопка надеть/снять
+      if (owned) {
+        var btn = document.createElement('button');
+        btn.className = 'btn btn-secondary';
+        if (isEquipped(s.id)) {
+          if (s.id === 'space') {
+            btn.textContent = 'Снять ✕';
+            btn.addEventListener('click', function () {
+              equippedBoardSkin = 'none';
+              saveEconomy(); render(); refreshCollection();
+            });
+          } else {
+            btn.textContent = 'Надет ✓';
+            btn.disabled = true; btn.style.opacity = '0.6';
+          }
+        } else {
+          btn.textContent = 'Надеть';
+          btn.addEventListener('click', function () {
+            if (s.id === 'snowman') equippedBishopSkin = 'snowman';
+            else if (s.id === 'tree') equippedPawnSkin = 'tree';
+            else if (s.id === 'death_rook') equippedRookSkin = 'death_rook';
+            else if (s.id === 'space') equippedBoardSkin = 'space';
+            else equippedSkin = s.id;
+            saveEconomy(); render(); refreshCollection(); soundCoin();
+          });
+        }
+        row.appendChild(btn);
+      }
+
+      colListEl.appendChild(row);
+    });
+  }
+
+  document.getElementById('btnCollection').addEventListener('click', function () {
+    refreshCollection();
+    profileOverlay.classList.add('hidden');
+    collectionEl.classList.remove('hidden');
+  });
+  document.getElementById('closeCollection').addEventListener('click', function () {
+    collectionEl.classList.add('hidden');
+  });
+
+  // ---------- Меню / игра / поворот ----------
+  function showMenu() {
+    botThinking = false;
+    startOverlay.classList.remove('hidden');
+    endOverlay.classList.add('hidden');
+    roomEl.classList.remove('show');
+    clearSelection();
+    btnRotate.style.display = 'none';
+  }
+
+  function init() {
+    chess = new Chess();
+    selected = null; targets = new Set(); pendingPromo = null; botThinking = false;
+    promoteEl.classList.remove('show');
+    startOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    boardContainer.classList.remove('rotated');
+    btnRotate.style.display = 'inline-block';
+    render();
+    updateStatus();
+  }
+
+  document.getElementById('btnNew').addEventListener('click', function () { mode = 'pvp'; init(); });
+  document.getElementById('btnBotEasy').addEventListener('click', function () { mode = 'bot'; difficulty = 'easy'; init(); });
+  document.getElementById('btnBotHard').addEventListener('click', function () { mode = 'bot'; difficulty = 'hard'; init(); });
+  document.getElementById('btnRestart').addEventListener('click', init);
+  document.getElementById('btnToMenu').addEventListener('click', showMenu);
+  document.getElementById('btnMenu').addEventListener('click', showMenu);
+
+  document.getElementById('btnRoom').addEventListener('click', function () {
+    rcodeEl.textContent = Math.floor(1000 + Math.random() * 9000);
+    roomEl.classList.add('show');
+  });
+
+  btnRotate.addEventListener('click', function () {
+    boardContainer.classList.toggle('rotated');
+    this.textContent = boardContainer.classList.contains('rotated') ? '🔄 Вернуть' : '🔄 Повернуть доску';
+  });
+
+  init();
+})();
+</script>
+</body>
+  </html>
